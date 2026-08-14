@@ -1,0 +1,47 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class TeacherExperienceContractTests(unittest.TestCase):
+    def test_skill_requires_two_high_visibility_code_blocks(self):
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("## 🔌 接线说明（先断电）", skill)
+        self.assertIn("## 💻 完整程序（可整段复制）", skill)
+        self.assertIn("第一个代码块必须是 `text`", skill)
+        self.assertIn("第二个代码块必须是 `cpp`", skill)
+
+    def test_beginner_guidance_translates_jargon_with_analogies(self):
+        guide = (ROOT / "references" / "beginner-guidance.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("先说人话，再给专业名词", guide)
+        self.assertIn("类比", guide)
+        for term in ("VCC", "GND", "引脚", "编译", "烧录"):
+            self.assertIn(term, guide)
+
+    def test_photo_is_optional_and_unknown_parts_use_guided_questions(self):
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        guide = (ROOT / "references" / "beginner-guidance.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("照片不是必需条件", skill)
+        self.assertIn("每轮只问 1-2 个", skill)
+        self.assertIn("先问有几根针脚或几根线", guide)
+        self.assertIn("再问针脚旁边写了哪些字母", guide)
+        self.assertIn("照片只作为可选帮助", guide)
+
+    def test_output_contract_keeps_wiring_and_code_in_fenced_blocks(self):
+        contract = (ROOT / "references" / "teacher-output-contract.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("## 🔌 接线说明（先断电）", contract)
+        self.assertIn("紧跟一个 `text` 代码块", contract)
+        self.assertIn("## 💻 完整程序（可整段复制）", contract)
+        self.assertIn("紧跟一个 `cpp` 代码块", contract)
+
+
+if __name__ == "__main__":
+    unittest.main()
