@@ -1,0 +1,4 @@
+interface:
+  display_name: "Arduino Nano + Mind+ 教师助手"
+  short_description: "为教师生成 Nano 接线、程序并用 Mind+ 编译烧录"
+  default_prompt: "Use $arduino-nano-mindplus to design, wire, compile, and safely upload my Arduino Nano classroom project."

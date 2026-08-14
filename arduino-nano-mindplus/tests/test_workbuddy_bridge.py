@@ -1,0 +1,59 @@
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(name, relative):
+    path = ROOT / relative
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+class WorkBuddyBridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = load("workbuddy_mcp_server", "scripts/workbuddy_mcp_server.py")
+        cls.installer = load("install_workbuddy_bridge", "scripts/install_workbuddy_bridge.py")
+
+    def test_server_exposes_nano_tools_only(self):
+        names = {tool["name"] for tool in self.server.TOOLS}
+
+        self.assertEqual(
+            names,
+            {
+                "nano_prepare_environment",
+                "nano_doctor",
+                "nano_ports",
+                "nano_compile",
+                "nano_compile_upload",
+            },
+        )
+        self.assertFalse(any("starcore" in name for name in names))
+
+    def test_installer_preserves_existing_servers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "mcp.json"
+            config.write_text(
+                json.dumps({"mcpServers": {"existing": {"command": "keep-me"}}}),
+                encoding="utf-8",
+            )
+
+            result = self.installer.install(config, python_executable="python")
+            saved = json.loads(config.read_text(encoding="utf-8"))
+
+            self.assertTrue(result["success"])
+            self.assertEqual(saved["mcpServers"]["existing"]["command"], "keep-me")
+            self.assertIn("arduino-nano-mindplus", saved["mcpServers"])
+            self.assertIsNotNone(result["backup"])
+
+
+if __name__ == "__main__":
+    unittest.main()
