@@ -962,12 +962,37 @@ def compile_upload_result(
         return {
             "action": "compile-upload", "success": False,
             "stage": "compile", "compile": compiled, "upload": None,
+            "automatic_upload": True,
+            "hardware_detected": False,
+            "auto_repair_recommended": True,
+            "repair_scope": "code",
+            "max_agent_repair_attempts": 2,
+            "teacher_message": "程序没有通过编译检查；请根据报错修改完整程序，然后自动重试。",
         }
     uploaded = upload_fn(context, request, compiled)
+    hardware_missing = uploaded.get("error") == "no_wired_upload_port_found"
+    hardware_detected = not hardware_missing
+    if uploaded.get("success"):
+        stage = "complete"
+        teacher_message = "已检测到 Arduino Nano，程序已自动上传并完成写入校验。"
+    elif hardware_missing:
+        stage = "awaiting-hardware"
+        teacher_message = (
+            "未检测到有线 Arduino Nano。请用可传数据的 USB 线接入硬件；"
+            "接入后再次运行即可自动上传，不需要重新确认。"
+        )
+    else:
+        stage = "upload"
+        teacher_message = "已进入自动上传，但遇到硬件或串口问题；请按诊断提示处理后重试。"
     return {
         "action": "compile-upload",
         "success": bool(uploaded.get("success")),
-        "stage": "complete" if uploaded.get("success") else "upload",
+        "stage": stage,
+        "automatic_upload": True,
+        "hardware_detected": hardware_detected,
+        "hardware_connection_required": hardware_missing,
+        "retry_when_hardware_connected": hardware_missing,
+        "teacher_message": teacher_message,
         "compile": compiled,
         "upload": uploaded,
     }

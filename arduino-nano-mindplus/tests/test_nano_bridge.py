@@ -295,6 +295,70 @@ class NanoBridgeContractTests(unittest.TestCase):
         self.assertEqual(result["stage"], "compile")
         self.assertFalse(called["upload"])
 
+    def test_compile_upload_automatically_uploads_after_compile(self):
+        called = {"upload": False}
+
+        def compile_fn(context, request):
+            return {"success": True, "application_hex": r"C:\build\demo.hex"}
+
+        def upload_fn(context, request, compiled):
+            called["upload"] = True
+            return {
+                "success": True,
+                "upload_executed": True,
+                "firmware_written": True,
+                "port": "COM8",
+            }
+
+        result = self.bridge.compile_upload_result(
+            {}, {"code": "void setup(){} void loop(){}"},
+            compile_fn=compile_fn, upload_fn=upload_fn,
+        )
+
+        self.assertTrue(called["upload"])
+        self.assertTrue(result["success"])
+        self.assertTrue(result["automatic_upload"])
+        self.assertTrue(result["hardware_detected"])
+        self.assertEqual(result["stage"], "complete")
+
+    def test_compile_upload_prompts_for_connection_when_hardware_is_missing(self):
+        def compile_fn(context, request):
+            return {"success": True, "application_hex": r"C:\build\demo.hex"}
+
+        def upload_fn(context, request, compiled):
+            return {
+                "success": False,
+                "error": "no_wired_upload_port_found",
+                "upload_executed": False,
+                "ports": [],
+            }
+
+        result = self.bridge.compile_upload_result(
+            {}, {"code": "void setup(){} void loop(){}"},
+            compile_fn=compile_fn, upload_fn=upload_fn,
+        )
+
+        self.assertFalse(result["success"])
+        self.assertTrue(result["automatic_upload"])
+        self.assertFalse(result["hardware_detected"])
+        self.assertTrue(result["hardware_connection_required"])
+        self.assertTrue(result["retry_when_hardware_connected"])
+        self.assertEqual(result["stage"], "awaiting-hardware")
+        self.assertIn("接入", result["teacher_message"])
+
+    def test_compile_failure_is_marked_for_bounded_code_repair(self):
+        def compile_fn(context, request):
+            return {"success": False, "error": "compile_failed"}
+
+        result = self.bridge.compile_upload_result(
+            {}, {"code": "bad"}, compile_fn=compile_fn,
+        )
+
+        self.assertTrue(result["auto_repair_recommended"])
+        self.assertEqual(result["repair_scope"], "code")
+        self.assertEqual(result["max_agent_repair_attempts"], 2)
+        self.assertIn("修改", result["teacher_message"])
+
     def test_installer_refuses_download_when_any_mindplus_exists(self):
         result = self.bridge.prepare_environment(
             installations=[{"backend": "mindplus-2-cli", "toolchain_present": True}],

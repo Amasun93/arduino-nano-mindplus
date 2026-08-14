@@ -17,7 +17,7 @@ import nano_mindplus_bridge as bridge
 
 
 SERVER_NAME = "arduino-nano-mindplus"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.2.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS = [
@@ -69,9 +69,9 @@ TOOLS = [
     {
         "name": "nano_compile_upload",
         "description": (
-            "编译并烧录经典 Arduino Nano ATmega328P。只有一个明确 Nano 串口时自动选择；"
-            "多串口时要求老师指定。先用 Mind+ Nano 默认 57600，只有典型 Bootloader "
-            "同步失败才尝试 115200。"
+            "完成代码后自动编译并烧录经典 Arduino Nano ATmega328P。检测到唯一明确的 Nano "
+            "串口时自动上传；未检测到硬件时提示接入，接入后再次调用即可自动上传。多串口时"
+            "要求老师指定。先用 Mind+ Nano 默认 57600，只有典型 Bootloader 同步失败才尝试 115200。"
         ),
         "inputSchema": {
             "type": "object",
@@ -108,9 +108,10 @@ def _tool_result(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     else:
         raise ValueError(f"unknown_tool: {name}")
     result = bridge.execute_request(request)
+    expected_pause = result.get("stage") == "awaiting-hardware"
     return {
         "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
-        "isError": not bool(result.get("success")),
+        "isError": not bool(result.get("success")) and not expected_pause,
     }
 
 
@@ -129,7 +130,7 @@ def handle(request: dict[str, Any]) -> dict[str, Any] | None:
             "instructions": (
                 "只处理经典 Arduino Nano ATmega328P 和杜邦线通用模块。先调用 nano_doctor；"
                 "没有 Mind+ 时调用 nano_prepare_environment。编程前核对模块型号/丝印和引脚，"
-                "编译通过后才允许 nano_compile_upload。"
+                "代码完成后默认调用 nano_compile_upload：有硬件就自动上传，没有硬件就提示接入。"
             ),
         }
     elif method == "tools/list":

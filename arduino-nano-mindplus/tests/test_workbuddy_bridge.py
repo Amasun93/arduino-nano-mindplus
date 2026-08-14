@@ -37,6 +37,12 @@ class WorkBuddyBridgeTests(unittest.TestCase):
             },
         )
         self.assertFalse(any("starcore" in name for name in names))
+        upload_tool = next(
+            tool for tool in self.server.TOOLS
+            if tool["name"] == "nano_compile_upload"
+        )
+        self.assertIn("自动", upload_tool["description"])
+        self.assertIn("接入", upload_tool["description"])
 
     def test_installer_preserves_existing_servers(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -53,6 +59,23 @@ class WorkBuddyBridgeTests(unittest.TestCase):
             self.assertEqual(saved["mcpServers"]["existing"]["command"], "keep-me")
             self.assertIn("arduino-nano-mindplus", saved["mcpServers"])
             self.assertIsNotNone(result["backup"])
+
+    def test_waiting_for_hardware_is_a_prompt_not_an_mcp_tool_error(self):
+        original = self.server.bridge.execute_request
+        self.server.bridge.execute_request = lambda request: {
+            "success": False,
+            "stage": "awaiting-hardware",
+            "hardware_connection_required": True,
+            "teacher_message": "请接入 Nano，接入后自动上传。",
+        }
+        try:
+            result = self.server._tool_result(
+                "nano_compile_upload", {"code": "void setup(){} void loop(){}"}
+            )
+        finally:
+            self.server.bridge.execute_request = original
+
+        self.assertFalse(result["isError"])
 
 
 if __name__ == "__main__":

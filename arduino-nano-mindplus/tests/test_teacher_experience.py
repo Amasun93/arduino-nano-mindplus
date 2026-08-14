@@ -42,6 +42,18 @@ class TeacherExperienceContractTests(unittest.TestCase):
         self.assertIn("## 💻 完整程序（可整段复制）", contract)
         self.assertIn("紧跟一个 `cpp` 代码块", contract)
 
+    def test_skill_defaults_to_compile_and_auto_upload(self):
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        contract = (ROOT / "references" / "teacher-output-contract.md").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("默认调用 `nano_compile_upload`", skill)
+        self.assertIn("不等待老师额外确认", skill)
+        self.assertIn("最多自动修改并重试 2 次", skill)
+        self.assertIn("未检测到硬件", contract)
+        self.assertIn("接入 Nano 后自动上传", contract)
+
 
 if __name__ == "__main__":
     unittest.main()
